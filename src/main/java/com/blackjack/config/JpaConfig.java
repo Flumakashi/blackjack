@@ -1,4 +1,4 @@
-package com.blackjack.blackjack.config;
+package com.blackjack.config;
 
 
 import org.springframework.context.annotation.Configuration;

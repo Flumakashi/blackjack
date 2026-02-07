@@ -1,12 +1,12 @@
-package com.blackjack.blackjack.controller;
+package com.blackjack.controller;
 
 
-import com.blackjack.blackjack.dto.LoginRequest;
-import com.blackjack.blackjack.dto.RegisterRequest;
-import com.blackjack.blackjack.entity.User;
-import com.blackjack.blackjack.repository.UserRepository;
-import com.blackjack.blackjack.security.JwtService;
-import com.blackjack.blackjack.service.UserService;
+import com.blackjack.dto.LoginRequest;
+import com.blackjack.dto.RegisterRequest;
+import com.blackjack.entity.User;
+import com.blackjack.repository.UserRepository;
+import com.blackjack.security.JwtService;
+import com.blackjack.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;

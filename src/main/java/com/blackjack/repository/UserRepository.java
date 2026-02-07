@@ -1,6 +1,6 @@
-package com.blackjack.blackjack.repository;
+package com.blackjack.repository;
 
-import com.blackjack.blackjack.entity.User;
+import com.blackjack.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.Optional;

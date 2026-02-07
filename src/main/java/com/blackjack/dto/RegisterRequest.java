@@ -1,4 +1,4 @@
-package com.blackjack.blackjack.dto;
+package com.blackjack.dto;
 
 import lombok.Data;
 

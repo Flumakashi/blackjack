@@ -1,4 +1,4 @@
-package com.blackjack.blackjack.entity;
+package com.blackjack.entity;
 
 
 import jakarta.persistence.*;
