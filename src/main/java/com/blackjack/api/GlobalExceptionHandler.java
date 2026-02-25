@@ -5,10 +5,14 @@ import com.blackjack.exception.NotFoundException;
 import com.blackjack.exception.UnauthorizedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+
 import java.time.Instant;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -36,5 +40,26 @@ public class GlobalExceptionHandler {
         // в проде тут лучше не светить ex.getMessage(), но для dev ок
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ApiError("INTERNAL_ERROR", "Unexpected error", Instant.now()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ValidationErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> errors = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .collect(Collectors.toMap(
+                        fe -> fe.getField(),
+                        fe -> fe.getDefaultMessage(),
+                        (a, b) -> a // если дубли — берём первое
+                ));
+
+        return ResponseEntity.badRequest().body(
+                new ValidationErrorResponse(
+                        "VALIDATION_ERROR",
+                        "Request validation failed",
+                        errors,
+                        Instant.now()
+                )
+        );
     }
 }
