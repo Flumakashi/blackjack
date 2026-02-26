@@ -25,17 +25,17 @@ public class AuthService {
     private final JwtService jwtService;
 
     public AuthResponse register(RegisterRequest request) {
-        if(userRepository.existsByUsername(request.getUsername())) {
+        if (userRepository.existsByUsername(request.username())) {
             throw new ConflictException("Username is already in use");
         }
-        if(userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmail(request.email())) {
             throw new ConflictException("Email is already in use");
         }
 
         User user = User.builder()
-                .username(request.getUsername())
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
+                .username(request.username())
+                .email(request.email())
+                .password(passwordEncoder.encode(request.password()))
                 .role(Role.USER)
                 .build();
 
@@ -44,26 +44,20 @@ public class AuthService {
         String token = jwtService.generateToken(savedUser.getUsername());
         UserResponse userResponse = UserMapper.toResponse(savedUser);
 
-        return AuthResponse.builder()
-                .token(token)
-                .user(userResponse)
-                .build();
+        return new AuthResponse(token, userResponse);
     }
 
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByUsername(request.getUsername())
+        User user = userRepository.findByUsername(request.username())
                 .orElseThrow(() -> new NotFoundException("User not found"));
 
-        if(!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new UnauthorizedException();
         }
 
         String token = jwtService.generateToken(user.getUsername());
         UserResponse userResponse = UserMapper.toResponse(user);
 
-        return AuthResponse.builder()
-                .token(token)
-                .user(userResponse)
-                .build();
+        return new AuthResponse(token, userResponse);
     }
 }
