@@ -1,6 +1,7 @@
 package com.blackjack.service;
 
 
+import com.blackjack.dto.GameResponse;
 import com.blackjack.entity.Game;
 import com.blackjack.entity.User;
 import com.blackjack.exception.NotFoundException;
@@ -25,7 +26,7 @@ public class GameService {
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
 
-    public GameState createGame() {
+    public GameResponse createGame() {
         User user = currentUser();
 
         Deck deck = new Deck();
@@ -40,15 +41,19 @@ public class GameService {
         GameStatus status = GameStatus.IN_PROGRESS;
         GameResult result = null;
 
-        // fast win
-        boolean playerBJ = player.isBlackjack();
-        boolean dealerBJ = dealer.isBlackjack();
-        if (playerBJ || dealerBJ) {
-            status = GameStatus.FINISHED;
-            if (playerBJ && dealerBJ) result = GameResult.DRAW;
-            else if (playerBJ) result = GameResult.PLAYER_WIN;
-            else result = GameResult.DEALER_WIN;
+        boolean playerBlackjack = player.isBlackjack();
+        boolean dealerBlackjack = dealer.isBlackjack();
 
+        if (playerBlackjack || dealerBlackjack) {
+            status = GameStatus.FINISHED;
+
+            if (playerBlackjack && dealerBlackjack) {
+                result = GameResult.DRAW;
+            } else if (playerBlackjack) {
+                result = GameResult.PLAYER_WIN;
+            } else {
+                result = GameResult.DEALER_WIN;
+            }
         }
 
         GameState state = new GameState(
@@ -59,11 +64,15 @@ public class GameService {
                 result
         );
 
-        persistNewGame(user.getId(), state);
-        return state;
+        Game savedGame = persistNewGame(user.getId(), state);
+
+        return new GameResponse(
+                savedGame.getId(),
+                GameMapper.toView(state)
+        );
     }
 
-    public GameState act(Long gameId, PlayerAction action) {
+    public GameResponse act(Long gameId, PlayerAction action) {
         User user = currentUser();
 
         Game game = gameRepository.findByIdAndUserId(gameId, user.getId())
@@ -71,66 +80,88 @@ public class GameService {
 
         GameState state = readState(game.getStateJson());
 
-        if(state.status() == GameStatus.FINISHED) {
-            return state;
+        if (state.status() == GameStatus.FINISHED) {
+            return new GameResponse(game.getId(), GameMapper.toView(state));
         }
 
         Deck deck = restoreDeck(state);
         Hand player = restoreHand(state.playerCards());
         Hand dealer = restoreHand(state.dealerCards());
 
-        if(action == PlayerAction.HIT){
+        if (action == PlayerAction.HIT) {
             player.addCard(deck.draw());
 
-            if(player.isBust()){
-                GameState finished = finish(deck,player,dealer, GameResult.DEALER_WIN);
+            if (player.isBust()) {
+                GameState finished = finish(deck, player, dealer, GameResult.DEALER_WIN);
                 updateGame(game, finished);
-                return finished;
+                return new GameResponse(game.getId(), GameMapper.toView(finished));
             }
 
-            GameState updated = new GameState(deck.snapshot(), player.cards(), dealer.cards(), GameStatus.IN_PROGRESS, null);
+            GameState updated = new GameState(
+                    deck.snapshot(),
+                    player.cards(),
+                    dealer.cards(),
+                    GameStatus.IN_PROGRESS,
+                    null
+            );
+
             updateGame(game, updated);
-            return updated;
+            return new GameResponse(game.getId(), GameMapper.toView(updated));
         }
 
-        if(action == PlayerAction.STAND){
-            while (dealer.value()<17){
+        if (action == PlayerAction.STAND) {
+            while (dealer.value() < 17) {
                 dealer.addCard(deck.draw());
             }
 
             GameResult result;
-            if(dealer.isBust()) result = GameResult.PLAYER_WIN;
-            else if (player.value() > dealer.value()) result = GameResult.PLAYER_WIN;
-            else if (player.value() < dealer.value()) result = GameResult.DEALER_WIN;
-            else result = GameResult.DRAW;
+            if (dealer.isBust()) {
+                result = GameResult.PLAYER_WIN;
+            } else if (player.value() > dealer.value()) {
+                result = GameResult.PLAYER_WIN;
+            } else if (player.value() < dealer.value()) {
+                result = GameResult.DEALER_WIN;
+            } else {
+                result = GameResult.DRAW;
+            }
 
-            GameState finished = finish(deck,player,dealer, result);
+            GameState finished = finish(deck, player, dealer, result);
             updateGame(game, finished);
-            return finished;
+
+            return new GameResponse(game.getId(), GameMapper.toView(finished));
         }
 
-        // На будущее (DOUBLE/SPLIT) — сюда не попадём
-        return state;
+        return new GameResponse(game.getId(), GameMapper.toView(state));
     }
 
-    public GameState get(Long gameId) {
+    public GameResponse get(Long gameId) {
         User user = currentUser();
+
         Game game = gameRepository.findByIdAndUserId(gameId, user.getId())
                 .orElseThrow(() -> new NotFoundException("Game not found"));
-        return readState(game.getStateJson());
+
+        GameState state = readState(game.getStateJson());
+
+        return new GameResponse(
+                game.getId(),
+                GameMapper.toView(state)
+        );
     }
 
     //______________________________________________________
 
-    private void persistNewGame(Long userId, GameState state) {
+    private Game persistNewGame(Long userId, GameState state) {
         try {
             String json = objectMapper.writeValueAsString(state);
-            gameRepository.save(Game.builder()
+
+            Game game = Game.builder()
                     .userId(userId)
                     .status(state.status())
                     .result(state.result())
                     .stateJson(json)
-                    .build());
+                    .build();
+
+            return gameRepository.save(game);
         } catch (Exception e) {
             throw new RuntimeException("Failed to persist game state");
         }
