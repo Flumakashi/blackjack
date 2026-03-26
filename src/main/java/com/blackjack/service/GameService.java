@@ -4,6 +4,7 @@ package com.blackjack.service;
 import com.blackjack.dto.GameResponse;
 import com.blackjack.entity.Game;
 import com.blackjack.entity.User;
+import com.blackjack.exception.GameStatePersistenceException;
 import com.blackjack.exception.NotFoundException;
 import com.blackjack.exception.UnauthorizedException;
 import com.blackjack.game.*;
@@ -15,6 +16,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -26,6 +28,7 @@ public class GameService {
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
 
+    @Transactional
     public GameResponse createGame() {
         User user = currentUser();
 
@@ -72,6 +75,7 @@ public class GameService {
         );
     }
 
+    @Transactional
     public GameResponse act(Long gameId, PlayerAction action) {
         User user = currentUser();
 
@@ -134,6 +138,7 @@ public class GameService {
         return new GameResponse(game.getId(), GameMapper.toView(state));
     }
 
+    @Transactional
     public GameResponse get(Long gameId) {
         User user = currentUser();
 
@@ -163,7 +168,7 @@ public class GameService {
 
             return gameRepository.save(game);
         } catch (Exception e) {
-            throw new RuntimeException("Failed to persist game state");
+            throw new GameStatePersistenceException("Failed to persist game state", e);
         }
     }
 
@@ -174,7 +179,7 @@ public class GameService {
             game.setStateJson(objectMapper.writeValueAsString(state));
             gameRepository.save(game);
         } catch (Exception e) {
-            throw new RuntimeException("Failed to update game state");
+            throw new GameStatePersistenceException("Failed to update game state", e);
         }
     }
 
@@ -182,7 +187,7 @@ public class GameService {
         try {
             return objectMapper.readValue(json, GameState.class);
         } catch (Exception e) {
-            throw new RuntimeException("Failed to read game state");
+            throw new GameStatePersistenceException("Failed to read game state", e);
         }
     }
 

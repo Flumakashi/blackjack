@@ -35,12 +35,8 @@ public class Game {
     @Enumerated(EnumType.STRING)
     private GameResult result;
 
-
-    //***************
-    @Lob
-    @Column
+    @Column(columnDefinition = "TEXT")
     private String stateJson;
-//****************************
 
     @CreatedDate
     @Column(updatable = false)

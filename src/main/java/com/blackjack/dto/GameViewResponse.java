@@ -5,7 +5,7 @@ import com.blackjack.game.GameStatus;
 
 import java.util.List;
 
-public record GameViewResponse(
+public record   GameViewResponse(
         List<CardView> playerCards,
         List<CardView> dealerCards,
         Integer playerValue,
