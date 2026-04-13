@@ -29,7 +29,7 @@ public class TablePlayer {
     private Integer seatNo;
 
     @Column(name = "joined_at")
-    private Date joinedAt;
+    private LocalDateTime joinedAt;
 
     @Column(name = "left_at")
     private LocalDateTime leftAt;
