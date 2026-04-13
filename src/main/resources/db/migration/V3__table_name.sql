@@ -1,0 +1,2 @@
+ALTER TABLE tables
+    ADD COLUMN name VARCHAR(64) NOT NULL DEFAULT 'New Table';
