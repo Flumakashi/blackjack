@@ -1,4 +1,4 @@
-package com.blackjack.dto;
+package com.blackjack.dto.authDto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;

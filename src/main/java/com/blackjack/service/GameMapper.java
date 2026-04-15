@@ -1,7 +1,7 @@
 package com.blackjack.service;
 
-import com.blackjack.dto.CardView;
-import com.blackjack.dto.GameViewResponse;
+import com.blackjack.dto.gameDto.CardView;
+import com.blackjack.dto.gameDto.GameViewResponse;
 import com.blackjack.game.Card;
 import com.blackjack.game.GameState;
 import com.blackjack.game.GameStatus;

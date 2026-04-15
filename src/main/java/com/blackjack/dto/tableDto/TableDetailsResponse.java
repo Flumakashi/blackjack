@@ -1,13 +1,14 @@
-package com.blackjack.dto;
+package com.blackjack.dto.tableDto;
 
 import com.blackjack.game.TableStatus;
 
-public record TableViewResponse (
+public record TableDetailsResponse(
         Long id,
         String code,
         String name,
         TableStatus status,
-        Integer maxPlayer,
+        Integer maxPlayers,
+        Long hostUserId,
         long activePlayers
 ) {
 }

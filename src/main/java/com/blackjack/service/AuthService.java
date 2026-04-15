@@ -1,14 +1,13 @@
 package com.blackjack.service;
 
 
-import com.blackjack.dto.AuthResponse;
-import com.blackjack.dto.LoginRequest;
-import com.blackjack.dto.RegisterRequest;
-import com.blackjack.dto.UserResponse;
+import com.blackjack.dto.authDto.AuthResponse;
+import com.blackjack.dto.authDto.LoginRequest;
+import com.blackjack.dto.authDto.RegisterRequest;
+import com.blackjack.dto.authDto.UserResponse;
 import com.blackjack.entity.Role;
 import com.blackjack.entity.User;
 import com.blackjack.exception.ConflictException;
-import com.blackjack.exception.NotFoundException;
 import com.blackjack.exception.UnauthorizedException;
 import com.blackjack.repository.UserRepository;
 import com.blackjack.security.JwtService;
@@ -49,7 +48,7 @@ public class AuthService {
 
     public AuthResponse login(LoginRequest request) {
         User user = userRepository.findByUsername(request.username())
-                .orElseThrow(() -> new NotFoundException("User not found"));
+                .orElseThrow(UnauthorizedException::new);
 
         if (!passwordEncoder.matches(request.password(), user.getPassword())) {
             throw new UnauthorizedException();

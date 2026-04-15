@@ -1,7 +1,7 @@
 package com.blackjack.service;
 
 
-import com.blackjack.dto.GameResponse;
+import com.blackjack.dto.gameDto.GameResponse;
 import com.blackjack.entity.Game;
 import com.blackjack.entity.User;
 import com.blackjack.exception.GameStatePersistenceException;

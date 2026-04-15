@@ -1,4 +1,4 @@
-package com.blackjack.dto;
+package com.blackjack.dto.authDto;
 
 import lombok.Builder;
 

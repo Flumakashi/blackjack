@@ -1,7 +1,7 @@
 package com.blackjack.service;
 
 
-import com.blackjack.dto.UserResponse;
+import com.blackjack.dto.authDto.UserResponse;
 import com.blackjack.exception.NotFoundException;
 import com.blackjack.exception.UnauthorizedException;
 import com.blackjack.repository.UserRepository;

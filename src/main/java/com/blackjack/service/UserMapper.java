@@ -1,6 +1,6 @@
 package com.blackjack.service;
 
-import com.blackjack.dto.UserResponse;
+import com.blackjack.dto.authDto.UserResponse;
 import com.blackjack.entity.User;
 
 public final class UserMapper {

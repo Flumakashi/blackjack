@@ -1,4 +1,4 @@
-package com.blackjack.dto;
+package com.blackjack.dto.gameDto;
 
 public record CardView(
         String suit,

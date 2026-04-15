@@ -4,6 +4,8 @@ package com.blackjack.game;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Table(name = "rounds")
 @Getter
@@ -29,4 +31,10 @@ public class RoundEntity {
 
     @Column(name = "current_turn_user_id")
     private Long currentTurnUserId;
+
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
+
+    @Column(name = "finished_at")
+    private LocalDateTime finishedAt;
 }

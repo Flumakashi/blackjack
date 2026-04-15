@@ -1,9 +1,7 @@
 package com.blackjack.controller;
 
-import com.blackjack.dto.CreateTableRequest;
-import com.blackjack.dto.CreateTableResponse;
-import com.blackjack.dto.JoinTableResponse;
-import com.blackjack.dto.TableViewResponse;
+import com.blackjack.dto.roundDto.StartRoundResponse;
+import com.blackjack.dto.tableDto.*;
 import com.blackjack.service.TableService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +26,16 @@ public class TableController {
         return ResponseEntity.ok(tableService.listOpen());
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<TableDetailsResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(tableService.getById(id));
+    }
+
+    @GetMapping("/{id}/players")
+    public ResponseEntity<List<TablePlayerView>> getPlayers(@PathVariable Long id) {
+        return ResponseEntity.ok(tableService.getPlayers(id));
+    }
+
     @PostMapping("/{id}/join")
     public ResponseEntity<JoinTableResponse> joinTable(@PathVariable Long id) {
         return ResponseEntity.ok(tableService.join(id));
@@ -37,6 +45,11 @@ public class TableController {
     public ResponseEntity<Void> leave(@PathVariable Long id) {
         tableService.leave(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/rounds/start")
+    public ResponseEntity<StartRoundResponse> startRound(@PathVariable Long id) {
+        return ResponseEntity.ok(tableService.startRound(id));
     }
 
 }

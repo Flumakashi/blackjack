@@ -1,6 +1,4 @@
-package com.blackjack.dto;
-
-import com.blackjack.game.GameState;
+package com.blackjack.dto.gameDto;
 
 public record GameResponse(
         Long gameId,

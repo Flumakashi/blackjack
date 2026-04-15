@@ -17,3 +17,7 @@ spring:
         format_sql: true
   flyway:
     enabled: false
+
+jwt:
+  secret: ${JWT_SECRET:fffffrrrrrwwwww22222!!!!!bbbbbmmmmmm11111llllll2222234}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}

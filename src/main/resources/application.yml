@@ -1,8 +1,6 @@
 spring:
   application:
     name: blackjack
-  profiles:
-    active: dev
 
 server:
   port: 8080
@@ -13,4 +11,4 @@ jwt:
 
 logging:
   level:
-    org.springframework.security: DEBUG
+    org.springframework.security: INFO

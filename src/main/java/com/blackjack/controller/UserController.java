@@ -1,7 +1,7 @@
 package com.blackjack.controller;
 
 
-import com.blackjack.dto.UserResponse;
+import com.blackjack.dto.authDto.UserResponse;
 import com.blackjack.service.CurrentUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;

@@ -1,19 +1,17 @@
 package com.blackjack.service;
 
-import com.blackjack.dto.CreateTableRequest;
-import com.blackjack.dto.CreateTableResponse;
-import com.blackjack.dto.JoinTableResponse;
-import com.blackjack.dto.TableViewResponse;
+import com.blackjack.dto.roundDto.StartRoundResponse;
+import com.blackjack.dto.tableDto.*;
 import com.blackjack.entity.User;
 import com.blackjack.exception.ConflictException;
 import com.blackjack.exception.NotFoundException;
-import com.blackjack.game.TableEntity;
-import com.blackjack.game.TablePlayer;
-import com.blackjack.game.TableStatus;
+import com.blackjack.game.*;
+import com.blackjack.repository.RoundRepository;
 import com.blackjack.repository.TablePlayerRepository;
 import com.blackjack.repository.TableRepository;
 import com.blackjack.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,6 +30,7 @@ public class TableService {
     private final TableRepository tableRepository;
     private final UserRepository userRepository;
     private final TablePlayerRepository tablePlayerRepository;
+    private final RoundRepository roundRepository;
 
     @Transactional
     public CreateTableResponse create(CreateTableRequest request) {
@@ -60,16 +59,46 @@ public class TableService {
 
     @Transactional(readOnly = true)
     public List<TableViewResponse> listOpen() {
-        List<TableEntity> tables = tableRepository.findTop50ByStatusOrderByCreatedAtDesc(TableStatus.OPEN);
+        return tableRepository.findTop50OpenWithActivePlayers().stream()
+                .map(r -> new TableViewResponse(
+                        r.getId(),
+                        r.getCode(),
+                        r.getName(),
+                        TableStatus.valueOf(r.getStatus()),
+                        r.getMaxPlayers(),
+                        r.getActivePlayers() == null ? 0L : r.getActivePlayers()
+                ))
+                .toList();
+    }
 
-        return tables.stream()
-                .map(t -> new TableViewResponse(
-                        t.getId(),
-                        t.getCode(),
-                        t.getName(),
-                        t.getStatus(),
-                        t.getMaxPlayers(),
-                        tablePlayerRepository.countByTableIdAndLeftAtIsNull(t.getId())
+    @Transactional(readOnly = true)
+    public TableDetailsResponse getById(Long tableId){
+        TableEntity table = tableRepository.findById(tableId).orElseThrow(() -> new NotFoundException("Table not found"));
+
+        long activePlayers = tablePlayerRepository.countByTableIdAndLeftAtIsNull(table.getId());
+
+        return new TableDetailsResponse(
+                table.getId(),
+                table.getCode(),
+                table.getName(),
+                table.getStatus(),
+                table.getMaxPlayers(),
+                table.getHostUserId(),
+                activePlayers
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public List<TablePlayerView> getPlayers(Long tableId){
+        if(!tableRepository.existsById(tableId)){
+            throw new NotFoundException("Table not found");
+        }
+
+        return tablePlayerRepository.findAllByTableIdAndLeftAtIsNullOrderBySeatNoAsc(tableId)
+                .stream()
+                .map(p -> new TablePlayerView(
+                        p.getUserId(),
+                        p.getSeatNo()
                 ))
                 .toList();
     }
@@ -78,7 +107,7 @@ public class TableService {
     public JoinTableResponse join (Long tableId) {
         User current = currentUser();
 
-        TableEntity table = tableRepository.findById(tableId)
+        TableEntity table = tableRepository.findByIdForUpdate(tableId)
                 .orElseThrow(() -> new NotFoundException("Table not found"));
 
         if(table.getStatus() != TableStatus.OPEN) {
@@ -104,7 +133,12 @@ public class TableService {
                 .leftAt(null)
                 .build();
 
-        tablePlayerRepository.save(player);
+        try {
+            tablePlayerRepository.save(player);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ConflictException("Seat already taken, retry");
+        }
+
         return new JoinTableResponse(tableId, current.getId(), seatNo);
     }
 
@@ -118,6 +152,60 @@ public class TableService {
 
         player.setLeftAt(LocalDateTime.now());
         tablePlayerRepository.save(player);
+    }
+
+    @Transactional
+    public StartRoundResponse startRound(Long tableId) {
+        User current = currentUser();
+
+        TableEntity table = tableRepository.findById(tableId)
+                .orElseThrow(() -> new NotFoundException("Table not found"));
+
+        if (!table.getHostUserId().equals(current.getId())) {
+            throw new ConflictException("Only Host can start round");
+        }
+
+        if(table.getStatus() != TableStatus.OPEN) {
+            throw new ConflictException("Table is not open");
+        }
+
+        List<TablePlayer> activePlayers = tablePlayerRepository
+                .findAllByTableIdAndLeftAtIsNullOrderBySeatNoAsc(tableId);
+
+        if(activePlayers.size() < 2){
+            throw new ConflictException("At least 2 players required to start round");
+        }
+
+        boolean hasActiveRound = roundRepository.existsByTableIdAndStatusIn(
+                tableId,
+                List.of(RoundStatus.WAITING_BETS, RoundStatus.IN_PROGRESS)
+        );
+        if(hasActiveRound){
+            throw new ConflictException("Active round already exists");
+        }
+
+        Long firstTurnUserId = activePlayers.get(0).getUserId();
+
+        RoundEntity round = RoundEntity.builder()
+                .tableId(tableId)
+                .status(RoundStatus.IN_PROGRESS)
+                .dealerCardsJson("[]")
+                .currentTurnUserId(firstTurnUserId)
+                .startedAt(LocalDateTime.now())
+                .build();
+
+        RoundEntity savedRound = roundRepository.save(round);
+
+        table.setStatus(TableStatus.IN_GAME);
+        tableRepository.save(table);
+
+        return new StartRoundResponse(
+                savedRound.getId(),
+                tableId,
+                savedRound.getStatus(),
+                savedRound.getCurrentTurnUserId(),
+                activePlayers.size()
+        );
     }
 
     private int findFreeSeat(Long tableId, int maxPlayers) {

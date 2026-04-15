@@ -1,9 +1,8 @@
 package com.blackjack.controller;
 
 
-import com.blackjack.dto.GameActionRequest;
-import com.blackjack.dto.GameResponse;
-import com.blackjack.game.GameState;
+import com.blackjack.dto.gameDto.GameActionRequest;
+import com.blackjack.dto.gameDto.GameResponse;
 import com.blackjack.service.GameService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

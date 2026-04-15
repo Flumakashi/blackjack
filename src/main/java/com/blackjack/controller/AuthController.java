@@ -1,9 +1,9 @@
 package com.blackjack.controller;
 
 
-import com.blackjack.dto.AuthResponse;
-import com.blackjack.dto.LoginRequest;
-import com.blackjack.dto.RegisterRequest;
+import com.blackjack.dto.authDto.AuthResponse;
+import com.blackjack.dto.authDto.LoginRequest;
+import com.blackjack.dto.authDto.RegisterRequest;
 import com.blackjack.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

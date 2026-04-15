@@ -1,4 +1,4 @@
-package com.blackjack.dto;
+package com.blackjack.dto.gameDto;
 
 import com.blackjack.game.PlayerAction;
 import jakarta.validation.constraints.NotNull;

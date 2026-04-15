@@ -1,4 +1,4 @@
-package com.blackjack.dto;
+package com.blackjack.dto.tableDto;
 
 public record JoinTableResponse(
         Long tableId,
