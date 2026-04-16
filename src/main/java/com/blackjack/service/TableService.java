@@ -1,5 +1,6 @@
 package com.blackjack.service;
 
+import com.blackjack.dto.roundDto.CurrentRoundResponse;
 import com.blackjack.dto.roundDto.FinishRoundResponse;
 import com.blackjack.dto.roundDto.StartRoundResponse;
 import com.blackjack.dto.tableDto.*;
@@ -238,6 +239,27 @@ public class TableService {
                 tableId,
                 round.getStatus(),
                 table.getStatus()
+        );
+    }
+
+    @Transactional
+    public CurrentRoundResponse getCurrentRound(Long tableId) {
+        if(!tableRepository.existsById(tableId)) {
+            throw new NotFoundException("Table not found");
+        }
+
+        RoundEntity round = roundRepository.findTopByTableIdAndStatusInOrderByStartedAtDesc(
+                tableId,
+                List.of(RoundStatus.WAITING_BETS, RoundStatus.IN_PROGRESS)
+        )
+                .orElseThrow(() -> new NotFoundException("Active round not found"));
+
+        return new CurrentRoundResponse(
+                round.getId(),
+                round.getTableId(),
+                round.getStatus(),
+                round.getCurrentTurnUserId(),
+                round.getDealerCardsJson()
         );
     }
 

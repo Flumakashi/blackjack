@@ -1,5 +1,6 @@
 package com.blackjack.controller;
 
+import com.blackjack.dto.roundDto.CurrentRoundResponse;
 import com.blackjack.dto.roundDto.FinishRoundResponse;
 import com.blackjack.dto.roundDto.StartRoundResponse;
 import com.blackjack.dto.tableDto.*;
@@ -56,6 +57,11 @@ public class TableController {
     @PostMapping("/{id}/rounds/finish")
     public ResponseEntity<FinishRoundResponse> finishRound(@PathVariable Long id) {
         return ResponseEntity.ok(tableService.finishRound(id));
+    }
+
+    @GetMapping("/{id}/rounds/current")
+    public ResponseEntity<CurrentRoundResponse> getCurrentRound(@PathVariable Long id) {
+        return ResponseEntity.ok(tableService.getCurrentRound(id));
     }
 
 }
