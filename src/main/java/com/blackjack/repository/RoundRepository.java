@@ -1,6 +1,6 @@
 package com.blackjack.repository;
 
-import com.blackjack.game.RoundEntity;
+import com.blackjack.entity.RoundEntity;
 import com.blackjack.game.RoundStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 

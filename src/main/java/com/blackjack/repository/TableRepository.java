@@ -1,6 +1,6 @@
 package com.blackjack.repository;
 
-import com.blackjack.game.TableEntity;
+import com.blackjack.entity.TableEntity;
 import com.blackjack.game.TableStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,6 +1,7 @@
-package com.blackjack.game;
+package com.blackjack.entity;
 
 
+import com.blackjack.game.RoundStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -31,6 +32,12 @@ public class RoundEntity {
 
     @Column(name = "current_turn_user_id")
     private Long currentTurnUserId;
+
+    @Column(name = "state_json", columnDefinition = "TEXT")
+    private String stateJson;
+
+    @Column(name = "player_order_json", columnDefinition = "TEXT")
+    private String playerOrderJson;
 
     @Column(name = "started_at")
     private LocalDateTime startedAt;

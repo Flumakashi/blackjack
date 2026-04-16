@@ -2,8 +2,11 @@ package com.blackjack.service;
 
 import com.blackjack.dto.roundDto.CurrentRoundResponse;
 import com.blackjack.dto.roundDto.FinishRoundResponse;
+import com.blackjack.dto.roundDto.RoundActionResponse;
 import com.blackjack.dto.roundDto.StartRoundResponse;
 import com.blackjack.dto.tableDto.*;
+import com.blackjack.entity.RoundEntity;
+import com.blackjack.entity.TableEntity;
 import com.blackjack.entity.User;
 import com.blackjack.exception.ConflictException;
 import com.blackjack.exception.NotFoundException;
@@ -12,6 +15,8 @@ import com.blackjack.repository.RoundRepository;
 import com.blackjack.repository.TablePlayerRepository;
 import com.blackjack.repository.TableRepository;
 import com.blackjack.repository.UserRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -33,6 +38,7 @@ public class TableService {
     private final UserRepository userRepository;
     private final TablePlayerRepository tablePlayerRepository;
     private final RoundRepository roundRepository;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public CreateTableResponse create(CreateTableRequest request) {
@@ -187,6 +193,7 @@ public class TableService {
         }
 
         Long firstTurnUserId = activePlayers.get(0).getUserId();
+        List<Long> order = activePlayers.stream().map(TablePlayer::getUserId).toList();
 
         RoundEntity round = RoundEntity.builder()
                 .tableId(tableId)
@@ -195,6 +202,13 @@ public class TableService {
                 .currentTurnUserId(firstTurnUserId)
                 .startedAt(LocalDateTime.now())
                 .build();
+
+        try{
+            round.setPlayerOrderJson(objectMapper.writeValueAsString(order));
+            round.setStateJson("{\"turnIndex\":0}");
+        } catch (JsonProcessingException e) {
+            throw new ConflictException("Failed to initialize round state");
+        }
 
         RoundEntity savedRound = roundRepository.save(round);
 
@@ -240,6 +254,60 @@ public class TableService {
                 round.getStatus(),
                 table.getStatus()
         );
+    }
+
+    @Transactional
+    public RoundActionResponse applyAction(Long tableId, Long roundId, PlayerAction action) {
+        User current = currentUser();
+
+        RoundEntity round = roundRepository.findById(roundId)
+                .orElseThrow(() -> new NotFoundException("Round not found"));
+
+        if(!round.getTableId().equals(tableId)) {
+            throw new ConflictException("Round not find in this table");
+        }
+        if(round.getStatus() != RoundStatus.IN_PROGRESS) {
+            throw new ConflictException("Round is not in progress");
+        }
+        if (round.getCurrentTurnUserId() == null || current.getId() != round.getCurrentTurnUserId()) {
+            throw new ConflictException("Not your turn");
+        }
+        // Временная версия: только смена хода без карточной логики
+        try{
+            List<Long> order = objectMapper.readValue(
+                    round.getPlayerOrderJson(),
+                    objectMapper.getTypeFactory().constructCollectionType(List.class, Long.class)
+            );
+            int idx = order.indexOf(current.getId());
+            if(idx < 0) {
+                throw new ConflictException("Player is not in round");
+            }
+
+            int nextIdx = (idx + 1) % order.size();
+            round.setCurrentTurnUserId(order.get(nextIdx));
+
+            if(action == PlayerAction.STAND && nextIdx == 0){
+                round.setStatus(RoundStatus.FINISHED);
+                round.setFinishedAt(LocalDateTime.now());
+
+                TableEntity table = tableRepository.findById(tableId)
+                        .orElseThrow(() -> new NotFoundException("Table not found"));
+                table.setStatus(TableStatus.OPEN);
+                tableRepository.save(table);
+            }
+
+            RoundEntity saved = roundRepository.save(round);
+
+            return new RoundActionResponse(
+                    saved.getId(),
+                    saved.getTableId(),
+                    saved.getStatus(),
+                    saved.getCurrentTurnUserId(),
+                    saved.getDealerCardsJson()
+            );
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new ConflictException("Round runtime state is corrupted");
+        }
     }
 
     @Transactional

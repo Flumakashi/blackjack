@@ -2,8 +2,10 @@ package com.blackjack.controller;
 
 import com.blackjack.dto.roundDto.CurrentRoundResponse;
 import com.blackjack.dto.roundDto.FinishRoundResponse;
+import com.blackjack.dto.roundDto.RoundActionResponse;
 import com.blackjack.dto.roundDto.StartRoundResponse;
 import com.blackjack.dto.tableDto.*;
+import com.blackjack.game.PlayerAction;
 import com.blackjack.service.TableService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -62,6 +64,16 @@ public class TableController {
     @GetMapping("/{id}/rounds/current")
     public ResponseEntity<CurrentRoundResponse> getCurrentRound(@PathVariable Long id) {
         return ResponseEntity.ok(tableService.getCurrentRound(id));
+    }
+
+    @PostMapping("/{id}/rounds/{roundId}/actions/hit")
+    public ResponseEntity<RoundActionResponse> hit(@PathVariable Long id, @PathVariable Long roundId) {
+        return ResponseEntity.ok(tableService.applyAction(id, roundId, PlayerAction.HIT));
+    }
+
+    @PostMapping("/{id}/rounds/{roundId}/actions/stand")
+    public ResponseEntity<RoundActionResponse> stand(@PathVariable Long id, @PathVariable Long roundId) {
+        return ResponseEntity.ok(tableService.applyAction(id, roundId, PlayerAction.STAND));
     }
 
 }

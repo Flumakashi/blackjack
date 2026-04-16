@@ -1,5 +1,6 @@
-package com.blackjack.game;
+package com.blackjack.entity;
 
+import com.blackjack.game.TableStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
