@@ -1,5 +1,6 @@
 package com.blackjack.service;
 
+import com.blackjack.dto.roundDto.FinishRoundResponse;
 import com.blackjack.dto.roundDto.StartRoundResponse;
 import com.blackjack.dto.tableDto.*;
 import com.blackjack.entity.User;
@@ -205,6 +206,38 @@ public class TableService {
                 savedRound.getStatus(),
                 savedRound.getCurrentTurnUserId(),
                 activePlayers.size()
+        );
+    }
+
+    @Transactional
+    public FinishRoundResponse finishRound(Long tableId) {
+        User current = currentUser();
+
+        TableEntity table = tableRepository.findById(tableId)
+                .orElseThrow(() -> new NotFoundException("Table not found"));
+
+        if(!table.getHostUserId().equals(current.getId())) {
+            throw new ConflictException("Only Host can finish round");
+        }
+
+        RoundEntity round = roundRepository.findTopByTableIdAndStatusInOrderByStartedAtDesc(
+                tableId,
+                List.of(RoundStatus.WAITING_BETS, RoundStatus.IN_PROGRESS)
+        )
+                .orElseThrow(() -> new NotFoundException("Active round not found"));
+
+        round.setStatus(RoundStatus.FINISHED);
+        round.setFinishedAt(LocalDateTime.now());
+        roundRepository.save(round);
+
+        table.setStatus(TableStatus.OPEN);
+        tableRepository.save(table);
+
+        return new FinishRoundResponse(
+                round.getId(),
+                tableId,
+                round.getStatus(),
+                table.getStatus()
         );
     }
 
