@@ -158,6 +158,7 @@ public class TableService {
                 .findByTableIdAndUserIdAndLeftAtIsNull(tableId, current.getId())
                 .orElseThrow(() -> new NotFoundException("Active table membership not found"));
 
+        assertNotCurrentTurnPlayer(tableId, current.getId());
         player.setLeftAt(LocalDateTime.now());
         tablePlayerRepository.save(player);
     }
@@ -343,6 +344,38 @@ public class TableService {
             currentRound = null;
         }
         return new TableGameStateResponse(table, currentRound, players);
+    }
+
+    @Transactional
+    public void kickPlayer(Long tableId, Long targetUserId) {
+        User current = currentUser();
+
+        TableEntity table = tableRepository.findById(tableId)
+                .orElseThrow(() -> new NotFoundException("Table not found"));
+
+        if(!table.getHostUserId().equals(current.getId())) {
+            throw new ConflictException("Only Host can kick player");
+        }
+        if(current.getId() == targetUserId) {
+            throw new ConflictException("Host cannot kick self");
+        }
+
+        TablePlayer target = tablePlayerRepository
+                .findByTableIdAndUserIdAndLeftAtIsNull(tableId, targetUserId)
+                .orElseThrow(() -> new NotFoundException("Active player not found"));
+
+        assertNotCurrentTurnPlayer(tableId, targetUserId);
+        target.setLeftAt(LocalDateTime.now());
+        tablePlayerRepository.save(target);
+    }
+
+    private void assertNotCurrentTurnPlayer(Long TableId, Long userId){
+        roundRepository.findTopByTableIdAndStatusOrderByStartedAtDesc(TableId, RoundStatus.IN_PROGRESS)
+                .ifPresent(round -> {
+                    if(round.getCurrentTurnUserId() != null && round.getCurrentTurnUserId().equals(userId)) {
+                        throw new ConflictException("Cannot remove player during their turn");
+                    }
+                });
     }
 
     private int findFreeSeat(Long tableId, int maxPlayers) {

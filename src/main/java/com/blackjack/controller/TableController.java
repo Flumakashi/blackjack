@@ -81,4 +81,10 @@ public class TableController {
         return ResponseEntity.ok(tableService.getGameState(id));
     }
 
+    @PostMapping("/{id}/kick")
+    public ResponseEntity<Void> kickPlayer(@PathVariable Long id, @Valid @RequestBody KickPlayerRequest request) {
+        tableService.kickPlayer(id, request.userId());
+        return ResponseEntity.noContent().build();
+    }
+
 }
