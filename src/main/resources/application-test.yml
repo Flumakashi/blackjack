@@ -1,15 +1,20 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:blackjackdb;MODE=PostgreSQL
+    url: jdbc:h2:mem:blackjack_test_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
     driver-class-name: org.h2.Driver
     username: sa
     password:
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: create-drop
+    show-sql: false
   flyway:
     enabled: false
 
 jwt:
   secret: ${JWT_SECRET:fffffrrrrrwwwww22222!!!!!bbbbbmmmmmm11111llllll2222234}
   expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+logging:
+  level:
+    org.springframework.security: INFO
