@@ -76,4 +76,9 @@ public class TableController {
         return ResponseEntity.ok(tableService.applyAction(id, roundId, PlayerAction.STAND));
     }
 
+    @GetMapping("/{id}/state")
+    public ResponseEntity<TableGameStateResponse> getGameState(@PathVariable Long id) {
+        return ResponseEntity.ok(tableService.getGameState(id));
+    }
+
 }

@@ -331,6 +331,20 @@ public class TableService {
         );
     }
 
+    @Transactional(readOnly = true)
+    public TableGameStateResponse getGameState(Long tableId) {
+        TableDetailsResponse table = getById(tableId);
+        List<TablePlayerView> players = getPlayers(tableId);
+
+        CurrentRoundResponse currentRound;
+        try{
+            currentRound = getCurrentRound(tableId);
+        } catch (NotFoundException e) {
+            currentRound = null;
+        }
+        return new TableGameStateResponse(table, currentRound, players);
+    }
+
     private int findFreeSeat(Long tableId, int maxPlayers) {
         for (int i = 0; i < maxPlayers; i++) {
             if(!tablePlayerRepository.existsByTableIdAndSeatNoAndLeftAtIsNull(tableId, i)) {
