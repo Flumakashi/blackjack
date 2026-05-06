@@ -277,42 +277,82 @@ public class TableService {
         if (round.getCurrentTurnUserId() == null || current.getId() != round.getCurrentTurnUserId()) {
             throw new ConflictException("Not your turn");
         }
-        // Временная версия: только смена хода без карточной логики
-        try{
-            List<Long> order = objectMapper.readValue(
-                    round.getPlayerOrderJson(),
-                    objectMapper.getTypeFactory().constructCollectionType(List.class, Long.class)
-            );
-            int idx = order.indexOf(current.getId());
-            if(idx < 0) {
-                throw new ConflictException("Player is not in round");
+
+        RoundRuntimeState state = readRuntimeState(round);
+        Deck deck = new Deck(state.deck());
+
+        int currentIndex = state.turnIndex();
+        RoundPlayerState currentPlayer = state.players().get(currentIndex);
+
+        if(!currentPlayer.userId().equals(current.getId())) {
+            throw new ConflictException("Round turn state is corrupted");
+        }
+
+        List<RoundPlayerState> players = new ArrayList<>(state.players());
+        if(action == PlayerAction.HIT){
+            Hand hand = toHand(currentPlayer.cards());
+            hand.addCard(deck.draw());
+
+            if(hand.isBust()){
+                players.set(currentIndex, markPlayerBusted(currentPlayer, hand.cards()));
+            } else {
+                players.set(currentIndex, new RoundPlayerState(
+                        currentPlayer.userId(),
+                        hand.cards(),
+                        false,
+                        false,
+                        null
+                ));
             }
+        }
 
-            int nextIdx = (idx + 1) % order.size();
-            round.setCurrentTurnUserId(order.get(nextIdx));
+        if(action == PlayerAction.STAND){
+            players.set(currentIndex, markPlayerStanding(currentPlayer));
+        }
 
-            if(action == PlayerAction.STAND && nextIdx == 0){
-                round.setStatus(RoundStatus.FINISHED);
-                round.setFinishedAt(LocalDateTime.now());
+        int nextIndex = findNextActivePlayerIndex(players, currentIndex);
 
-                TableEntity table = tableRepository.findById(tableId)
-                        .orElseThrow(() -> new NotFoundException("Table not found"));
-                table.setStatus(TableStatus.OPEN);
-                tableRepository.save(table);
-            }
+        if(nextIndex == -1){
+            RoundRuntimeState finishedState = finishDealerAndScore(deck, players, state.dealerCards(), currentIndex);
+            writeRuntimeState(round, finishedState);
 
-            RoundEntity saved = roundRepository.save(round);
+            round.setStatus(RoundStatus.FINISHED);
+            round.setCurrentTurnUserId(null);
+            round.setFinishedAt(LocalDateTime.now());
+            roundRepository.save(round);
+
+            TableEntity table = tableRepository.findById(tableId)
+                    .orElseThrow(() -> new NotFoundException("Table not found"));
+            table.setStatus(TableStatus.OPEN);
+            tableRepository.save(table);
 
             return new RoundActionResponse(
-                    saved.getId(),
-                    saved.getTableId(),
-                    saved.getStatus(),
-                    saved.getCurrentTurnUserId(),
-                    saved.getDealerCardsJson()
+                    round.getId(),
+                    round.getTableId(),
+                    round.getStatus(),
+                    round.getCurrentTurnUserId(),
+                    round.getDealerCardsJson()
             );
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
-            throw new ConflictException("Round runtime state is corrupted");
         }
+
+        RoundRuntimeState updatedState = new RoundRuntimeState(
+                deck.snapshot(),
+                players,
+                state.dealerCards(),
+                nextIndex
+        );
+
+        writeRuntimeState(round, updatedState);
+        round.setCurrentTurnUserId(players.get(nextIndex).userId());
+        RoundEntity saved = roundRepository.save(round);
+
+        return new RoundActionResponse(
+                saved.getId(),
+                saved.getTableId(),
+                saved.getStatus(),
+                saved.getCurrentTurnUserId(),
+                saved.getDealerCardsJson()
+        );
     }
 
     @Transactional
@@ -467,6 +507,112 @@ public class TableService {
                 players,
                 dealer.cards(),
                 0
+        );
+    }
+
+    private RoundRuntimeState readRuntimeState(RoundEntity round){
+        try{
+            return objectMapper.readValue(round.getStateJson(), RoundRuntimeState.class);
+        } catch (JsonProcessingException e) {
+            throw new ConflictException("Round runtime state is corrupted");
+        }
+    }
+
+    private void writeRuntimeState(RoundEntity round, RoundRuntimeState state){
+        try{
+            round.setStateJson(objectMapper.writeValueAsString(state));
+            round.setDealerCardsJson(objectMapper.writeValueAsString(state.dealerCards()));
+        } catch (JsonProcessingException e) {
+            throw new ConflictException("Round runtime state is corrupted");
+        }
+    }
+
+    private Hand toHand(List<Card> cards){
+        Hand hand = new Hand();
+        for (Card card: cards){
+            hand.addCard(card);
+        }
+        return hand;
+    }
+
+    private RoundPlayerState markPlayerStanding(RoundPlayerState player){
+        return new RoundPlayerState(
+                player.userId(),
+                player.cards(),
+                true,
+                player.busted(),
+                player.result()
+        );
+    }
+
+    private RoundPlayerState markPlayerBusted (RoundPlayerState player, List<Card> cards){
+        return new RoundPlayerState(
+                player.userId(),
+                cards,
+                player.standing(),
+                true,
+                GameResult.DEALER_WIN
+        );
+    }
+
+    private boolean playerDone(RoundPlayerState player){
+        return player.standing() || player.busted();
+    }
+
+    private int findNextActivePlayerIndex(List<RoundPlayerState> players, int currentIndex){
+        for(int offset = 1; offset <= players.size(); offset++){
+            int idx = (currentIndex + offset) % players.size();
+            if(!playerDone(players.get(idx))){
+                return idx;
+            }
+        }
+        return -1;
+    }
+
+    private RoundRuntimeState finishDealerAndScore(
+            Deck deck,
+            List<RoundPlayerState> players,
+            List<Card> dealerCards,
+            int lastTurnIndex
+    ) {
+        Hand dealer = toHand(dealerCards);
+
+        while(dealer.value() < 17){
+            dealer.addCard(deck.draw());
+        }
+
+        List<RoundPlayerState> scoredPlayers = players.stream()
+                .map(player -> {
+                    if (player.busted()) {
+                        return player;
+                    }
+
+                    Hand playerHand = toHand(player.cards());
+                    GameResult result;
+
+                    if (dealer.isBust()) {
+                        result = GameResult.PLAYER_WIN;
+                    } else if (playerHand.value() > dealer.value()) {
+                        result = GameResult.PLAYER_WIN;
+                    } else if (playerHand.value() < dealer.value()) {
+                        result = GameResult.DEALER_WIN;
+                    } else {
+                        result = GameResult.DRAW;
+                    }
+                    return new RoundPlayerState(
+                            player.userId(),
+                            player.cards(),
+                            true,
+                            false,
+                            result
+                    );
+                })
+                .toList();
+        return new RoundRuntimeState(
+                deck.snapshot(),
+                scoredPlayers,
+                dealer.cards(),
+                lastTurnIndex
         );
     }
 }
