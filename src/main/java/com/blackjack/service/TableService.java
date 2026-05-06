@@ -26,8 +26,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -158,7 +160,7 @@ public class TableService {
                 .findByTableIdAndUserIdAndLeftAtIsNull(tableId, current.getId())
                 .orElseThrow(() -> new NotFoundException("Active table membership not found"));
 
-        assertNotCurrentTurnPlayer(tableId, current.getId());
+        removePlayerFromActiveRound(tableId, current.getId());
         player.setLeftAt(LocalDateTime.now());
         tablePlayerRepository.save(player);
     }
@@ -195,6 +197,7 @@ public class TableService {
 
         Long firstTurnUserId = activePlayers.get(0).getUserId();
         List<Long> order = activePlayers.stream().map(TablePlayer::getUserId).toList();
+        RoundRuntimeState runtimeState = createInitialRoundState(activePlayers);
 
         RoundEntity round = RoundEntity.builder()
                 .tableId(tableId)
@@ -206,7 +209,8 @@ public class TableService {
 
         try{
             round.setPlayerOrderJson(objectMapper.writeValueAsString(order));
-            round.setStateJson("{\"turnIndex\":0}");
+            round.setDealerCardsJson(objectMapper.writeValueAsString(runtimeState.dealerCards()));
+            round.setStateJson(objectMapper.writeValueAsString(runtimeState));
         } catch (JsonProcessingException e) {
             throw new ConflictException("Failed to initialize round state");
         }
@@ -356,7 +360,7 @@ public class TableService {
         if(!table.getHostUserId().equals(current.getId())) {
             throw new ConflictException("Only Host can kick player");
         }
-        if(current.getId() == targetUserId) {
+        if(Objects.equals(current.getId(), targetUserId)) {
             throw new ConflictException("Host cannot kick self");
         }
 
@@ -364,16 +368,45 @@ public class TableService {
                 .findByTableIdAndUserIdAndLeftAtIsNull(tableId, targetUserId)
                 .orElseThrow(() -> new NotFoundException("Active player not found"));
 
-        assertNotCurrentTurnPlayer(tableId, targetUserId);
+        removePlayerFromActiveRound(tableId, targetUserId);
         target.setLeftAt(LocalDateTime.now());
         tablePlayerRepository.save(target);
     }
 
-    private void assertNotCurrentTurnPlayer(Long TableId, Long userId){
-        roundRepository.findTopByTableIdAndStatusOrderByStartedAtDesc(TableId, RoundStatus.IN_PROGRESS)
+    private void removePlayerFromActiveRound(Long tableId, Long userId) {
+        roundRepository.findTopByTableIdAndStatusOrderByStartedAtDesc(tableId, RoundStatus.IN_PROGRESS)
                 .ifPresent(round -> {
-                    if(round.getCurrentTurnUserId() != null && round.getCurrentTurnUserId().equals(userId)) {
+                    if (Objects.equals(round.getCurrentTurnUserId(), userId)) {
                         throw new ConflictException("Cannot remove player during their turn");
+                    }
+
+                    try {
+                        List<Long> order = objectMapper.readValue(
+                                round.getPlayerOrderJson(),
+                                objectMapper.getTypeFactory().constructCollectionType(List.class, Long.class)
+                        );
+
+                        List<Long> updatedOrder = new ArrayList<>(order);
+                        if (!updatedOrder.remove(userId)) {
+                            return;
+                        }
+
+                        if (updatedOrder.size() < 2) {
+                            round.setStatus(RoundStatus.FINISHED);
+                            round.setFinishedAt(LocalDateTime.now());
+                            round.setCurrentTurnUserId(null);
+
+                            TableEntity table = tableRepository.findById(tableId)
+                                    .orElseThrow(() -> new NotFoundException("Table not found"));
+                            table.setStatus(TableStatus.OPEN);
+                            tableRepository.save(table);
+                        } else {
+                            round.setPlayerOrderJson(objectMapper.writeValueAsString(updatedOrder));
+                        }
+
+                        roundRepository.save(round);
+                    } catch (JsonProcessingException e) {
+                        throw new ConflictException("Round runtime state is corrupted");
                     }
                 });
     }
@@ -404,5 +437,36 @@ public class TableService {
         }
         return userRepository.findByUsername(auth.getName())
                 .orElseThrow(com.blackjack.exception.UnauthorizedException::new);
+    }
+
+    private RoundRuntimeState createInitialRoundState(List<TablePlayer> activePlayers){
+        Deck deck = new Deck();
+
+        List<RoundPlayerState> players = activePlayers.stream()
+                .map(player -> {
+                    Hand hand = new Hand();
+                    hand.addCard(deck.draw());
+                    hand.addCard(deck.draw());
+
+                    return new RoundPlayerState(
+                            player.getUserId(),
+                            hand.cards(),
+                            false,
+                            hand.isBust(),
+                            null
+                    );
+                })
+                .toList();
+
+        Hand dealer = new Hand();
+        dealer.addCard(deck.draw());
+        dealer.addCard(deck.draw());
+
+        return new RoundRuntimeState(
+                deck.snapshot(),
+                players,
+                dealer.cards(),
+                0
+        );
     }
 }
